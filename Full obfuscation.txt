@@ -1,0 +1,78 @@
+function getItemNamesOfList(DIM){
+	const listsTab = om.lists.listsTab();
+	const listTab = listsTab.open(DIM);
+
+	const pivot = listTab.pivot(null).columnsFilter(['Item Name', 'Code']);
+	const grid = pivot.create();
+
+	const range = grid.range();
+	const generator = range.generator(5000);
+	
+	return generator;
+};
+
+class ListsInfo {
+    constructor() {
+            this.listsTab = om.lists.listsTab();
+            this.allLists = [];       //массив названий всех справочников модели
+        };
+    getListsGreatGenerator (columns = null) {          
+            return this.listsTab
+                        .pivot()
+                        .columnsFilter(columns)
+                        .create()
+                        .range()
+                        .generator();
+        };
+    getAllLists() {                  
+            for(let chunk of this.getListsGreatGenerator(['Element Count', 'List Type'])) {
+                chunk.rows().all().forEach(labelsGroup => {
+                    const list = {
+                        name: labelsGroup.first().name(),
+                        listType: labelsGroup.cells().all()[0].getvalue(),
+                        elementCount: labelsGroup.cells().all()[1].getValue()
+                    };
+                    if (list.listType == 'Custom List' && Number(list.elementCount) > 0) {
+                        this.allLists.push(list);
+                    }
+                });
+            }
+           return this.allLists;
+        }
+};
+
+if (om.common.modelinfo().autoCalcStatus() === true) {      
+    om.common.modelinfo().setModelCalculationMode(false);   //вкл ручной пересчет
+};
+
+const object = new ListsInfo();
+
+object.getAllLists().forEach((list) => {
+    let generator = getItemNamesOfList(list.name);
+    let buffer = om.common.createCellBuffer();
+
+    for(const chunk of generator) {
+		chunk.rows().all().forEach(rowLabels => {
+			let elemOfList_id = rowLabels.first().longid();
+			elemOfList_id = String(elemOfList_id);
+			buffer.set(rowLabels.cells().all()[0], elemOfList_id);
+            buffer.set(rowLabels.cells().all()[1], elemOfList_id);
+		});
+    };
+    buffer.apply();
+});
+
+if (om.common.modelinfo().autoCalcStatus() === false) {      
+    om.common.modelinfo().setModelCalculationMode(true);   //выкл ручной пересчет
+};
+
+let now = new Date();
+let today = Number(now.getDate()) < 10 ? '0' + String(now.getDate()) : String(now.getDate());
+let today_month = Number(now.getMonth()) < 10 ? '0' + String(now.getMonth() + 1) : String(now.getMonth() + 1);
+let today_year = String(now.getFullYear());
+let hour = Number(now.getHours()) < 10 ? '0' + String(now.getHours()) : String(now.getHours());
+let min = Number(now.getMinutes()) < 10 ? '0' + String(now.getMinutes()) : String(now.getMinutes());
+
+om.common.modelInfo().exportObfuscationState().setPath(`Уралхим_${today}.${today_month}.${today_year}_${hour}:${min}.zip`).export();
+const fileId = om.filesystems.local().makeGlobalFile(`Уралхим_${today}.${today_month}.${today_year}_${hour}:${min}`, 'zip', `Уралхим_${today}.${today_month}.${today_year}_${hour}:${min}.zip`);
+om.common.resultInfo().addFileHash(fileId);
